@@ -1,0 +1,22 @@
+{
+  "changelog": "https://raw.githubusercontent.com/ZNNPlugins/plugin_yukiplt/refs/heads/update/changelog.md",
+  "libUrl": {
+    "arm64-v8a": {
+      "plt": "https://github.com/ZNNPlugins/plugin_yukiplt/releases/download/v0.1.0/libplt_yukiplt-arm64-v8a.so"
+    },
+    "armeabi-v7a": {
+      "plt": "https://github.com/ZNNPlugins/plugin_yukiplt/releases/download/v0.1.0/libplt_yukiplt-armeabi-v7a.so"
+    },
+    "riscv64": {
+      "plt": "https://github.com/ZNNPlugins/plugin_yukiplt/releases/download/v0.1.0/libplt_yukiplt-riscv64.so"
+    },
+    "x86": {
+      "plt": "https://github.com/ZNNPlugins/plugin_yukiplt/releases/download/v0.1.0/libplt_yukiplt-x86.so"
+    },
+    "x86_64": {
+      "plt": "https://github.com/ZNNPlugins/plugin_yukiplt/releases/download/v0.1.0/libplt_yukiplt-x86_64.so"
+    }
+  },
+  "version": "v0.1.0",
+  "versionCode": 4
+}
