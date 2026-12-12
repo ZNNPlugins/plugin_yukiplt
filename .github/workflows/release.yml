@@ -17,24 +17,18 @@ jobs:
         with:
           fetch-depth: 0
           submodules: recursive
-      - uses: dtolnay/rust-toolchain@stable
-        with:
-          targets: aarch64-linux-android,x86_64-linux-android
-      - uses: taiki-e/install-action@v2
-        with:
-          tool: cargo-ndk
       - uses: android-actions/setup-android@v3
       - name: Install NDK
-        run: sdkmanager "ndk;30.0.16248370" "ndk;16.1.4479499" "cmake;3.31.6"
+        run: sdkmanager "ndk;30.0.16248370" "cmake;3.31.6"
       - name: Configure and build
         env:
           PLUGIN_REPOSITORY: ${{ github.server_url }}/${{ github.repository }}
           PLUGIN_ABI: ${{ matrix.abi }}
+          PLUGIN_UPDATE_URL: https://raw.githubusercontent.com/${{ github.repository }}/refs/heads/update/update.json
         run: |
           export ANDROID_NDK_HOME="$ANDROID_HOME/ndk/30.0.16248370"
-          export ANDROID_NDK_LEGACY="$ANDROID_HOME/ndk/16.1.4479499"
           CMAKE="$ANDROID_HOME/cmake/3.31.6/bin/cmake"
-          "$CMAKE" --preset "$PLUGIN_ABI" -DPLUGIN_REPOSITORY="$PLUGIN_REPOSITORY" -DPLUGIN_UPDATE_URL="$PLUGIN_REPOSITORY/releases/latest/download/update.json"
+          "$CMAKE" --preset "$PLUGIN_ABI" -DPLUGIN_REPOSITORY="$PLUGIN_REPOSITORY" -DPLUGIN_UPDATE_URL="$PLUGIN_UPDATE_URL"
           "$CMAKE" --build --preset "$PLUGIN_ABI" --parallel 4
       - uses: actions/upload-artifact@v4
         with:
@@ -42,6 +36,9 @@ jobs:
           path: dist/
           if-no-files-found: error
   release:
+    concurrency:
+      group: plugin-update-channel
+      cancel-in-progress: false
     if: startsWith(github.ref, 'refs/tags/')
     needs: build
     runs-on: ubuntu-latest
@@ -63,8 +60,72 @@ jobs:
           PLUGIN_REPOSITORY: ${{ github.server_url }}/${{ github.repository }}
           PLUGIN_TAG: ${{ github.ref_name }}
         run: cmake -DPLUGIN_TAG="$PLUGIN_TAG" -DPLUGIN_RELEASE_BASE="$PLUGIN_REPOSITORY/releases/download/$PLUGIN_TAG" -P cmake/Release.cmake
+      - name: Prepare update channel
+        env:
+          PLUGIN_TAG: ${{ github.ref_name }}
+        run: |
+          python3 - <<'PYTHON'
+          import json
+          import os
+          from pathlib import Path
+
+          path = Path("release/update.json")
+          update = json.loads(path.read_text(encoding="utf-8"))
+          update["version"] = os.environ["PLUGIN_TAG"]
+          update["changelog"] = f"https://raw.githubusercontent.com/{os.environ['GITHUB_REPOSITORY']}/refs/heads/update/changelog.md"
+          path.write_text(json.dumps(update, indent=2) + "\n", encoding="utf-8")
+          PYTHON
       - name: Publish release
         env:
           GH_TOKEN: ${{ github.token }}
           PLUGIN_TAG: ${{ github.ref_name }}
-        run: gh release create "$PLUGIN_TAG" release/* --title "$(git rev-list --count HEAD)" --notes-file release/changelog.md
+        run: |
+          version_code="$(git rev-list --count HEAD)"
+          if gh release view "$PLUGIN_TAG" >/dev/null 2>&1; then
+            gh release upload "$PLUGIN_TAG" release/*.so release/update.json release/changelog.md release/SHA256SUMS --clobber
+            gh release edit "$PLUGIN_TAG" --title "$version_code" --notes-file release/changelog.md
+          else
+            gh release create "$PLUGIN_TAG" release/*.so release/update.json release/changelog.md release/SHA256SUMS --verify-tag --title "$version_code" --notes-file release/changelog.md
+          fi
+      - name: Sync update branch
+        env:
+          PLUGIN_TAG: ${{ github.ref_name }}
+          GIT_AUTHOR_NAME: github-actions[bot]
+          GIT_AUTHOR_EMAIL: 41898282+github-actions[bot]@users.noreply.github.com
+          GIT_COMMITTER_NAME: github-actions[bot]
+          GIT_COMMITTER_EMAIL: 41898282+github-actions[bot]@users.noreply.github.com
+        run: |
+          read_version() {
+            python3 -c '
+          import json
+          import sys
+
+          version = json.load(sys.stdin)["versionCode"]
+          if type(version) is not int or not 0 < version <= 9007199254740991:
+              raise ValueError("versionCode must be a positive safe integer")
+          print(version)
+          '
+          }
+          version_code="$(read_version < release/update.json)"
+          git fetch --no-tags origin '+refs/heads/*:refs/remotes/origin/*'
+          parent="$(git rev-parse --verify --quiet refs/remotes/origin/update || true)"
+          if [ -n "$parent" ]; then
+            current_version="$(git show "$parent:update.json" | read_version)"
+            if [ "$current_version" -gt "$version_code" ]; then
+              echo "The update channel already contains a newer version; keeping it."
+              exit 0
+            fi
+          fi
+          json_blob="$(git hash-object -w release/update.json)"
+          changelog_blob="$(git hash-object -w release/changelog.md)"
+          tree="$(printf '100644 blob %s\tupdate.json\n100644 blob %s\tchangelog.md\n' "$json_blob" "$changelog_blob" | git mktree)"
+          if [ -n "$parent" ]; then
+            if [ "$tree" = "$(git rev-parse "$parent^{tree}")" ]; then
+              echo "The update channel is already current."
+              exit 0
+            fi
+            commit="$(git commit-tree "$tree" -p "$parent" -m "docs: release $PLUGIN_TAG")"
+          else
+            commit="$(git commit-tree "$tree" -m "docs: release $PLUGIN_TAG")"
+          fi
+          git push origin "$commit:refs/heads/update"

@@ -140,23 +140,4 @@ void btiAtforkPrepare();
 void btiAtforkParent();
 void btiAtforkChild();
 
-bool pathHasDuplicateHeaderMapping(const char* path, uintptr_t expected_base,
-                                   uint64_t expected_offset = 0,
-                                   uintptr_t self_vma_start = 0,
-                                   uintptr_t self_vma_end = 0,
-                                   size_t file_size = 0);
-
-bool hasDuplicateBasenameHeaderMapping(const char* linker_path,
-                                       uintptr_t expected_base,
-                                       uint64_t expected_offset = 0,
-                                       uintptr_t self_vma_start = 0,
-                                       uintptr_t self_vma_end = 0,
-                                       size_t file_size = 0);
-
-bool hasDuplicateInodeMapping(dev_t dev, uint64_t inode,
-                              uintptr_t expected_base,
-                              uint64_t expected_offset = 0,
-                              uintptr_t self_vma_start = 0,
-                              uintptr_t self_vma_end = 0, size_t file_size = 0);
-
 }  // namespace znn::process
