@@ -1,0 +1,3 @@
+[submodule "src/external/yukiplt/src"]
+	path = src/external/yukiplt/src
+	url = https://github.com/Rouyashiki/YukiPLT.git

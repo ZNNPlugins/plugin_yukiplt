@@ -1,0 +1,74 @@
+name: Build and release
+on:
+  push:
+    tags: ["*"]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        abi: ["arm64-v8a", "armeabi-v7a", "x86_64", "x86", "riscv64"]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          submodules: recursive
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-linux-android,x86_64-linux-android
+      - uses: taiki-e/install-action@v2
+        with:
+          tool: cargo-ndk
+      - uses: android-actions/setup-android@v3
+      - name: Install NDK
+        run: sdkmanager "ndk;30.0.16248370" "ndk;16.1.4479499" "cmake;3.31.6"
+      - name: Build
+        env:
+          ANDROID_NDK_HOME: ${{ env.ANDROID_HOME }}/ndk/30.0.16248370
+          ANDROID_NDK_LEGACY: ${{ env.ANDROID_HOME }}/ndk/16.1.4479499
+          CMAKE: ${{ env.ANDROID_HOME }}/cmake/3.31.6/bin/cmake
+          PLUGIN_REPOSITORY: ${{ github.server_url }}/${{ github.repository }}
+        run: >-
+          python3 build.py --abi "${{ matrix.abi }}"
+          --repository "$PLUGIN_REPOSITORY"
+          --update-url "$PLUGIN_REPOSITORY/releases/latest/download/update.json"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: plugin-${{ matrix.abi }}
+          path: dist/
+          if-no-files-found: error
+  release:
+    if: startsWith(github.ref, 'refs/tags/')
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: plugin-*
+          path: dist/
+          merge-multiple: true
+      - name: Package
+        env:
+          PLUGIN_REPOSITORY: ${{ github.server_url }}/${{ github.repository }}
+          PLUGIN_TAG: ${{ github.ref_name }}
+        run: python3 release.py --repository "$PLUGIN_REPOSITORY" --tag "$PLUGIN_TAG"
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PLUGIN_TAG: ${{ github.ref_name }}
+        run: >-
+          gh release create "$PLUGIN_TAG" release/*
+          --title "$(git rev-list --count HEAD)"
+          --notes-file release/changelog.md
