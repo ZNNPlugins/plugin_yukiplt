@@ -10,6 +10,7 @@ else ()
     set(CMAKE_CXX_STANDARD 20)
 endif ()
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
+add_compile_options($<$<COMPILE_LANGUAGE:CXX>:-fno-rtti>)
 if (NOT ZNN_LEGACY)
     find_package(cxx REQUIRED CONFIG)
 endif ()
@@ -53,7 +54,7 @@ function(znn_add_backend_plugin kind target_suffix engine_name source_file)
     add_library(${target_name} SHARED ${source_file} hook/plugin_bind.cpp "${ZNN_METADATA_DIR}/${kind}.cpp" ${ARG_SOURCES})
     set_target_properties(${target_name} PROPERTIES
         OUTPUT_NAME "${kind}_${engine_name}"
-        LIBRARY_OUTPUT_DIRECTORY "${ZNN_BACKENDS_OUT_DIR}"
+        LIBRARY_OUTPUT_DIRECTORY "${CMAKE_SOURCE_DIR}/dist/${ANDROID_ABI}"
     )
     target_compile_definitions(${target_name} PRIVATE ZNN_ANDROID_ABI="${ANDROID_ABI}")
     if (kind STREQUAL "inline")
@@ -94,6 +95,11 @@ function(znn_add_backend_plugin kind target_suffix engine_name source_file)
     endif ()
     if (ARG_EXCEPTIONS)
         target_compile_options(${target_name} PRIVATE -fexceptions -funwind-tables)
+    endif ()
+    if (CMAKE_STRIP)
+        add_custom_command(TARGET ${target_name} POST_BUILD
+            COMMAND "${CMAKE_STRIP}" --strip-unneeded "$<TARGET_FILE:${target_name}>"
+            VERBATIM)
     endif ()
     set(ZNN_PLUGIN_TARGETS ${ZNN_PLUGIN_TARGETS} ${target_name} PARENT_SCOPE)
 endfunction()

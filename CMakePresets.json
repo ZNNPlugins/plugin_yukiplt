@@ -1,0 +1,91 @@
+{
+  "version": 3,
+  "configurePresets": [
+    {
+      "name": "android",
+      "hidden": true,
+      "generator": "Ninja",
+      "binaryDir": "${sourceDir}/build/${presetName}",
+      "cacheVariables": {
+        "CMAKE_TOOLCHAIN_FILE": "$env{ANDROID_NDK_HOME}/build/cmake/android.toolchain.cmake",
+        "ANDROID_NDK": "$env{ANDROID_NDK_HOME}",
+        "ANDROID_PLATFORM": "android-21",
+        "ANDROID_STL": "none",
+        "CMAKE_BUILD_TYPE": "Release",
+        "CMAKE_POLICY_VERSION_MINIMUM": "3.5"
+      }
+    },
+    {
+      "name": "arm64-v8a",
+      "inherits": "android",
+      "cacheVariables": {
+        "ANDROID_ABI": "arm64-v8a"
+      }
+    },
+    {
+      "name": "armeabi-v7a",
+      "inherits": "android",
+      "cacheVariables": {
+        "ANDROID_ABI": "armeabi-v7a"
+      }
+    },
+    {
+      "name": "x86_64",
+      "inherits": "android",
+      "cacheVariables": {
+        "ANDROID_ABI": "x86_64"
+      }
+    },
+    {
+      "name": "x86",
+      "inherits": "android",
+      "cacheVariables": {
+        "ANDROID_ABI": "x86"
+      }
+    },
+    {
+      "name": "riscv64",
+      "inherits": "android",
+      "cacheVariables": {
+        "ANDROID_ABI": "riscv64"
+      }
+    }
+  ],
+  "buildPresets": [
+    {
+      "name": "arm64-v8a",
+      "configurePreset": "arm64-v8a",
+      "targets": [
+        "plugins"
+      ]
+    },
+    {
+      "name": "armeabi-v7a",
+      "configurePreset": "armeabi-v7a",
+      "targets": [
+        "plugins"
+      ]
+    },
+    {
+      "name": "x86_64",
+      "configurePreset": "x86_64",
+      "targets": [
+        "plugins"
+      ]
+    },
+    {
+      "name": "x86",
+      "configurePreset": "x86",
+      "targets": [
+        "plugins"
+      ]
+    },
+    {
+      "name": "riscv64",
+      "configurePreset": "riscv64",
+      "targets": [
+        "plugins"
+      ]
+    }
+  ]
+}

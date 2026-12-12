@@ -17,9 +17,6 @@ jobs:
         with:
           fetch-depth: 0
           submodules: recursive
-      - uses: actions/setup-python@v5
-        with:
-          python-version: "3.12"
       - uses: dtolnay/rust-toolchain@stable
         with:
           targets: aarch64-linux-android,x86_64-linux-android
@@ -29,16 +26,16 @@ jobs:
       - uses: android-actions/setup-android@v3
       - name: Install NDK
         run: sdkmanager "ndk;30.0.16248370" "ndk;16.1.4479499" "cmake;3.31.6"
-      - name: Build
+      - name: Configure and build
         env:
-          ANDROID_NDK_HOME: ${{ env.ANDROID_HOME }}/ndk/30.0.16248370
-          ANDROID_NDK_LEGACY: ${{ env.ANDROID_HOME }}/ndk/16.1.4479499
-          CMAKE: ${{ env.ANDROID_HOME }}/cmake/3.31.6/bin/cmake
           PLUGIN_REPOSITORY: ${{ github.server_url }}/${{ github.repository }}
-        run: >-
-          python3 build.py --abi "${{ matrix.abi }}"
-          --repository "$PLUGIN_REPOSITORY"
-          --update-url "$PLUGIN_REPOSITORY/releases/latest/download/update.json"
+          PLUGIN_ABI: ${{ matrix.abi }}
+        run: |
+          export ANDROID_NDK_HOME="$ANDROID_HOME/ndk/30.0.16248370"
+          export ANDROID_NDK_LEGACY="$ANDROID_HOME/ndk/16.1.4479499"
+          CMAKE="$ANDROID_HOME/cmake/3.31.6/bin/cmake"
+          "$CMAKE" --preset "$PLUGIN_ABI" -DPLUGIN_REPOSITORY="$PLUGIN_REPOSITORY" -DPLUGIN_UPDATE_URL="$PLUGIN_REPOSITORY/releases/latest/download/update.json"
+          "$CMAKE" --build --preset "$PLUGIN_ABI" --parallel 4
       - uses: actions/upload-artifact@v4
         with:
           name: plugin-${{ matrix.abi }}
@@ -59,16 +56,15 @@ jobs:
           pattern: plugin-*
           path: dist/
           merge-multiple: true
+      - name: Install ELF tools
+        run: sudo apt-get update && sudo apt-get install -y llvm
       - name: Package
         env:
           PLUGIN_REPOSITORY: ${{ github.server_url }}/${{ github.repository }}
           PLUGIN_TAG: ${{ github.ref_name }}
-        run: python3 release.py --repository "$PLUGIN_REPOSITORY" --tag "$PLUGIN_TAG"
+        run: cmake -DPLUGIN_TAG="$PLUGIN_TAG" -DPLUGIN_RELEASE_BASE="$PLUGIN_REPOSITORY/releases/download/$PLUGIN_TAG" -P cmake/Release.cmake
       - name: Publish release
         env:
           GH_TOKEN: ${{ github.token }}
           PLUGIN_TAG: ${{ github.ref_name }}
-        run: >-
-          gh release create "$PLUGIN_TAG" release/*
-          --title "$(git rev-list --count HEAD)"
-          --notes-file release/changelog.md
+        run: gh release create "$PLUGIN_TAG" release/* --title "$(git rev-list --count HEAD)" --notes-file release/changelog.md

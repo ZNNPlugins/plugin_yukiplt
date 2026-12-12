@@ -1,3 +1,5 @@
 cmake_minimum_required(VERSION 3.22.1)
 project(hook_plugin LANGUAGES C CXX)
+include(PluginConfig.cmake)
+include(cmake/Plugin.cmake)
 add_subdirectory(src)

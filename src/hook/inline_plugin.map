@@ -2,6 +2,7 @@
   global:
     znn_inline_backend_query;
     znn_backend_bind_host;
+    znn_plugin_query;
   local:
     *;
 };

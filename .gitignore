@@ -1,5 +1,7 @@
 /build/
 /dist/
+/release/
 __pycache__/
 *.pyc
 src/external/*/target/
+/src/dist/

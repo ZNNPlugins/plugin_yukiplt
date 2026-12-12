@@ -1,0 +1,8 @@
+set(PLUGIN_ID "yukiplt")
+set(PLUGIN_NAME "YukiPLT")
+set(PLUGIN_ABIS arm64-v8a armeabi-v7a x86_64 x86 riscv64)
+set(PLUGIN_KINDS plt)
+set(PLUGIN_REPOSITORY "" CACHE STRING "Public repository URL of this plugin, optionally ending in .git")
+set(PLUGIN_UPDATE_URL "" CACHE STRING "Optional Magisk-compatible update JSON URL")
+set(ZNN_CARGO_JOBS 4 CACHE STRING "Parallel jobs for Rust or Frida dependencies")
+set(PLUGIN_LICENSE "GPL-3.0-or-later AND LicenseRef-DCLPL-2.0")
